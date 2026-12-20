@@ -1,0 +1,114 @@
+name: StrikeZone Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows EXE
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup compiler
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Download SDL2
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            "https://github.com/libsdl-org/SDL/releases/download/release-2.30.11/SDL2-devel-2.30.11-VC.zip" `
+            -OutFile SDL.zip
+          Expand-Archive SDL.zip -DestinationPath .
+
+      - name: Compile game
+        shell: cmd
+        run: |
+          mkdir output
+          cl /EHsc /std:c++20 /O2 /MT main.cpp /I SDL2-2.30.11\include /Fe:output\StrikeZone.exe /link /LIBPATH:SDL2-2.30.11\lib\x64 SDL2main.lib SDL2.lib shell32.lib /SUBSYSTEM:WINDOWS
+          if errorlevel 1 exit /b 1
+          copy SDL2-2.30.11\lib\x64\SDL2.dll output\
+
+      - name: Upload Windows Game
+        uses: actions/upload-artifact@v4
+        with:
+          name: StrikeZone-Windows
+          path: output/
+          if-no-files-found: error
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Download SDL2
+        run: |
+          git clone --depth 1 --branch release-2.30.11 \
+            https://github.com/libsdl-org/SDL.git SDL
+
+      - name: Prepare Android Game
+        run: |
+          cp -r SDL/android-project android
+          mkdir -p android/app/jni/src
+          mv SDL android/app/jni/SDL
+          cp main.cpp android/app/jni/src/main.cpp
+
+          cat > android/app/jni/Android.mk <<'EOF'
+          include $(call all-subdir-makefiles)
+          EOF
+
+          cat > android/app/jni/src/Android.mk <<'EOF'
+          LOCAL_PATH := $(call my-dir)
+          include $(CLEAR_VARS)
+          LOCAL_MODULE := main
+          LOCAL_C_INCLUDES := $(LOCAL_PATH)/../SDL/include
+          LOCAL_SRC_FILES := main.cpp
+          LOCAL_SHARED_LIBRARIES := SDL2
+          LOCAL_CPPFLAGS := -std=c++20 -O3
+          LOCAL_LDLIBS := -llog -landroid -lm
+          include $(BUILD_SHARED_LIBRARY)
+          EOF
+
+          cat > android/app/jni/Application.mk <<'EOF'
+          APP_ABI := arm64-v8a
+          APP_PLATFORM := android-23
+          APP_STL := c++_static
+          EOF
+
+      - name: Compile APK
+        working-directory: android
+        run: gradle assembleDebug --stacktrace
+
+      - name: Prepare APK
+        run: |
+          APK=$(find android/app/build/outputs/apk -name "*.apk" | head -1)
+          cp "$APK" StrikeZone.apk
+
+      - name: Upload Android Game
+        uses: actions/upload-artifact@v4
+        with:
+          name: StrikeZone-Android
+          path: StrikeZone.apk
+          if-no-files-found: error
