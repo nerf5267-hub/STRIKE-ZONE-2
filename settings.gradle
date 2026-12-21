@@ -1,5 +1,3 @@
-rootProject.name = 'swaputility'
-
 pluginManagement {
     repositories {
         maven {
@@ -9,3 +7,5 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
+rootProject.name = 'swaputility'
