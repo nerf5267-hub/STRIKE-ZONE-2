@@ -1,3 +1,5 @@
+rootProject.name = 'swaputility'
+
 pluginManagement {
     repositories {
         maven {
