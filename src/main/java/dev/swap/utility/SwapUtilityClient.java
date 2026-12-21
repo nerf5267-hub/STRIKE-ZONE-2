@@ -149,7 +149,7 @@ public final class SwapUtilityClient implements ClientModInitializer {
 
     private void onHudRender(GuiGraphics graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.options.hideGui) {
+        if (client.player == null) {
             return;
         }
 
@@ -180,8 +180,8 @@ public final class SwapUtilityClient implements ClientModInitializer {
     }
 
     private static void notifyChat(Minecraft client, String text) {
-        if (client.player != null) {
-            client.player.displayClientMessage(Component.literal("[Swap] " + text), true);
+        if (client.gui != null && client.gui.getChat() != null) {
+            client.gui.getChat().addMessage(Component.literal("[Swap] " + text));
         }
     }
 }
